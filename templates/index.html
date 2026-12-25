@@ -2,251 +2,1878 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mobile Price Prediction</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MobileIQ | AI Smartphone Intelligence</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js">
+{% if explore_summary %}
+const exploreLabels = {{ explore_summary.class_labels|tojson }};
+const exploreAxis = {ticks:{color:"#8d98aa"},grid:{color:"rgba(130,145,165,.12)"}};
+function drawExploreChart(id, type, label, values, color) {
+    const canvas = document.getElementById(id);
+    if (!canvas) return;
+    new Chart(canvas, {
+        type:type,
+        data:{labels:exploreLabels,datasets:[{
+            label:label,data:values,
+            backgroundColor:type === "line" ? color + "22" : color,
+            borderColor:color,borderWidth:2,borderRadius:5,
+            fill:type === "line",tension:.35
+        }]},
+        options:{
+            responsive:true,maintainAspectRatio:false,
+            plugins:{legend:{labels:{color:"#aab6c8"}}},
+            scales:{x:exploreAxis,y:{...exploreAxis,beginAtZero:true}}
+        }
+    });
+}
+drawExploreChart("exploreClassChart","bar","Training records",{{ explore_summary.class_counts|tojson }},"#4b9cff");
+drawExploreChart("exploreRamChart","line","Average RAM (MB)",{{ explore_summary.ram_by_class|tojson }},"#a78bfa");
+drawExploreChart("exploreBatteryChart","bar","Average battery (mAh)",{{ explore_summary.battery_by_class|tojson }},"#e5a34b");
+{% endif %}
+
+</script>
+
+<style>
+:root {
+    --bg:#090e1a;
+    --panel:#111a2b;
+    --panel2:#162238;
+    --border:#25344d;
+    --blue:#3988ff;
+    --text:#edf3ff;
+    --muted:#91a1bb;
+    --green:#20c997;
+}
+* {box-sizing:border-box}
+body {
+    margin:0;
+    font-family:Inter,Arial,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+}
+.layout {display:flex;min-height:100vh}
+.sidebar {
+    width:255px;
+    background:#0d1525;
+    border-right:1px solid var(--border);
+    padding:25px 16px;
+    position:fixed;
+    height:100vh;
+    overflow-y:auto;
+}
+.logo {
+    font-size:25px;
+    font-weight:800;
+    color:#55a1ff;
+    padding:5px 12px;
+}
+.logo small {
+    display:block;
+    font-size:9px;
+    color:var(--muted);
+    letter-spacing:2px;
+    margin-top:7px;
+}
+.nav-title {
+    color:var(--muted);
+    font-size:10px;
+    letter-spacing:1.5px;
+    margin:35px 12px 12px;
+}
+.nav a {
+    display:block;
+    text-decoration:none;
+    color:#aab8cf;
+    padding:13px 14px;
+    border-radius:9px;
+    margin:5px 0;
+    font-size:13px;
+}
+.nav a:hover,.nav a.active {
+    background:#1b3457;
+    color:#65aaff;
+}
+.main {
+    margin-left:255px;
+    width:calc(100% - 255px);
+    padding:30px;
+}
+.topbar {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:30px;
+}
+.topbar p {color:var(--muted);font-size:13px}
+h1 {font-size:27px;margin:0}
+h2 {font-size:19px}
+h3 {font-size:15px}
+.muted {color:var(--muted)}
+.grid {
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:18px;
+}
+.card {
+    background:var(--panel);
+    border:1px solid var(--border);
+    padding:21px;
+    border-radius:14px;
+    margin-bottom:20px;
+}
+.metric-label {color:var(--muted);font-size:12px}
+.metric-value {
+    font-size:29px;
+    font-weight:750;
+    margin-top:13px;
+}
+.blue {color:#5aa4ff}
+.green {color:var(--green)}
+.section-grid {
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:18px;
+}
+canvas {max-height:300px}
+button,.btn {
+    background:var(--blue);
+    color:white;
+    border:0;
+    border-radius:8px;
+    padding:13px 18px;
+    cursor:pointer;
+    font-weight:600;
+}
+input,select {
+    width:100%;
+    padding:12px;
+    margin-top:7px;
+    border:1px solid var(--border);
+    border-radius:8px;
+    background:#0b1424;
+    color:white;
+}
+label {font-size:12px;color:#bac9df}
+.form-grid {
+    display:grid;
+    grid-template-columns:repeat(2,1fr);
+    gap:17px;
+}
+.form-field {margin-bottom:5px}
+.probability-row {margin:18px 0}
+.probability-track {
+    height:9px;
+    background:#27354c;
+    border-radius:10px;
+    overflow:hidden;
+    margin-top:8px;
+}
+.probability-fill {
+    height:100%;
+    background:linear-gradient(90deg,#2775e9,#51b6ff);
+    border-radius:10px;
+}
+.result-box {
+    background:#102b32;
+    border:1px solid #1b6658;
+    border-radius:12px;
+    padding:20px;
+    margin-top:20px;
+}
+.error {
+    background:#421e2a;
+    padding:15px;
+    border-radius:8px;
+    margin-top:15px;
+}
+.page {display:none}
+.page.active {display:block}
+.matrix {
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:7px;
+    margin-top:20px;
+}
+.matrix-cell {
+    padding:18px 5px;
+    background:#1c3e69;
+    border-radius:7px;
+    text-align:center;
+    font-weight:bold;
+}
+.feature-row {margin:19px 0}
+.feature-heading {
+    display:flex;
+    justify-content:space-between;
+    gap:12px;
+    margin-bottom:8px;
+    font-size:13px;
+}
+.feature-track {
+    height:12px;
+    background:#25344d;
+    border-radius:20px;
+    overflow:hidden;
+}
+.feature-fill {
+    height:100%;
+    background:linear-gradient(90deg,#2563eb,#38bdf8);
+    border-radius:20px;
+}
+.insight-card {
+    background:var(--panel2);
+    padding:17px;
+    border:1px solid var(--border);
+    border-radius:10px;
+    margin:12px 0;
+}
+.chart-container {
+    position:relative;
+    height:650px;
+    margin-top:20px;
+}
+.table-wrap {overflow-x:auto}
+table {
+    width:100%;
+    border-collapse:collapse;
+    margin-top:15px;
+}
+th,td {
+    padding:12px;
+    border-bottom:1px solid var(--border);
+    text-align:left;
+    font-size:13px;
+}
+th {color:#65aaff}
+@media(max-width:1050px) {
+    .grid {grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:700px) {
+    .sidebar {width:65px;padding:15px 5px}
+    .logo {font-size:12px;padding:5px}
+    .logo small,.nav-title {display:none}
+    .nav a {font-size:0;text-align:center;padding:13px 3px}
+    .nav a::first-letter {font-size:17px}
+    .main {
+        margin-left:65px;
+        width:calc(100% - 65px);
+        padding:16px;
+    }
+    .grid,.section-grid,.form-grid {grid-template-columns:1fr}
+    .chart-container {height:800px}
+}
+
+/* AeroPulse-inspired MobileIQ visual system */
+:root{--bg:#090b10;--panel:#11141c;--panel2:#171b25;--border:#252b37;--blue:#4b9cff;--text:#edf1f8;--muted:#8d98aa;--green:#20c98a;--red:#ef4657;--amber:#f2a33a}
+html{scroll-behavior:smooth}body{background:var(--bg);color:var(--text);letter-spacing:.005em}
+.sidebar{background:#0c0f15;border-right:1px solid #202530;padding:20px 11px;box-shadow:8px 0 28px rgba(0,0,0,.12)}
+.logo{font-size:20px;color:#f2f5fb;padding:7px 12px 18px;letter-spacing:-.5px}.logo:before{content:"▣";display:inline-grid;place-items:center;width:32px;height:32px;margin-right:9px;border:1px solid #34445e;border-radius:9px;color:#62aaff;background:#111c2d;vertical-align:middle}
+.logo small{font-size:8px;letter-spacing:1.4px;margin:5px 0 0 43px;color:#748198}.nav-title{margin:25px 12px 9px;color:#697487;font-size:9px;font-weight:800;letter-spacing:1.6px}.nav-subtitle{margin-top:25px}
+.nav a{position:relative;color:#aab4c4;padding:12px 13px;margin:4px 0;border:1px solid transparent;border-radius:8px;font-size:12px;transition:.18s ease}.nav a:hover{background:#151a23;color:#f4f6fa;border-color:#252c38}.nav a.active{background:#191d26;color:#f7f8fb;border-color:#333a48;box-shadow:inset 3px 0 0 var(--red)}
+.main{padding:22px 24px 40px;max-width:1900px}.topbar{position:sticky;top:0;z-index:5;margin:-22px -24px 22px;padding:17px 24px 15px;background:rgba(9,11,16,.96);border-bottom:1px solid #202530;backdrop-filter:blur(14px);gap:20px}
+h1{font-size:21px;font-weight:750;letter-spacing:-.45px}.topbar p{margin:5px 0 0;font-size:11px}.topbar-actions{display:flex;align-items:center;gap:10px}.global-search{display:flex;align-items:center;gap:8px;min-width:190px;padding:0 10px;border:1px solid #293140;border-radius:8px;background:#10141c;color:#8793a6}.global-search span{font-size:20px}.global-search input{width:155px;margin:0;padding:9px 0;border:0;outline:0;background:transparent;font-size:11px}.status-pill{display:flex;align-items:center;gap:7px;padding:8px 10px;border:1px solid #254437;border-radius:20px;color:#52d6a0;background:#102019;font-size:10px;white-space:nowrap}.status-pill i{width:6px;height:6px;border-radius:50%;background:#25ce8d;box-shadow:0 0 10px #25ce8d}
+.refresh-btn{padding:9px 12px;border:1px solid #293140;border-radius:8px;background:#11151d;color:#b9c3d2;font-size:11px}.refresh-btn:hover{background:#1a202b;border-color:#465267}
+.grid{gap:12px}.kpi-grid{grid-template-columns:repeat(6,minmax(0,1fr))}.card{background:var(--panel);border:1px solid #262d39;border-radius:9px;padding:18px;margin-bottom:14px;box-shadow:0 7px 22px rgba(0,0,0,.12)}.card h2{font-size:14px;margin:0 0 7px;letter-spacing:-.15px}.card h3{font-size:13px}.metric-label{font-size:10px;color:#9aa6b8;line-height:1.45}.metric-value{font-size:25px;font-weight:760;margin-top:10px;letter-spacing:-.7px}.metric-foot{font-size:10px;color:#69778c;margin-top:8px}.blue{color:#55a5ff}.green{color:#24c98d}.teal{color:#2dd4bf}.purple{color:#a78bfa}.amber{color:#f2a33a}
+.section-grid{gap:14px;grid-template-columns:1.35fr 1fr}.section-grid .card{min-height:300px}.page.active{animation:pageIn .2s ease}@keyframes pageIn{from{opacity:.55;transform:translateY(4px)}to{opacity:1;transform:none}}
+button,.btn{background:#d83d50;border-radius:7px;padding:11px 16px;font-size:12px;transition:.18s ease}button:hover,.btn:hover{background:#f04b5e;transform:translateY(-1px)}input,select{background:#0d1119;border:1px solid #2a3240;border-radius:7px;color:#e8edf5;font-size:12px}input:focus,select:focus{outline:none;border-color:#578fcf;box-shadow:0 0 0 3px rgba(75,156,255,.1)}label{font-size:11px;color:#aeb9c9}.result-box{background:#10221f;border:1px solid #24614c;border-radius:9px}.error{background:#321920;border:1px solid #69313c}.matrix-cell{background:#202c40;border:1px solid #34445d;border-radius:6px}th{color:#ff7784}th,td{border-bottom:1px solid #252c37}.insight-card{background:#151a24;border-color:#2a3240;border-radius:8px}.feature-track{background:#252d3a}.feature-fill{background:linear-gradient(90deg,#d83d50,#f18a66)}.table-wrap{border:1px solid #252c37;border-radius:8px}.notice-banner{padding:13px 16px;margin-bottom:14px;background:#0d1728;border:1px solid #263a59;border-radius:8px;color:#b8c7dc;font-size:12px;line-height:1.6}.notice-banner strong{color:#e5edf8}
+@media(max-width:1250px){.kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1050px){.main{padding:18px}.topbar{margin:-18px -18px 18px;padding:14px 18px}.section-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:760px){.sidebar{width:68px;padding:14px 5px}.logo{font-size:0;padding:4px}.logo:before{margin:0}.logo small,.nav-title{display:none}.nav a{font-size:0;text-align:center;padding:13px 3px}.nav a::first-letter{font-size:17px}.main{margin-left:68px;width:calc(100% - 68px);padding:12px}.topbar{margin:-12px -12px 14px;padding:13px 12px;align-items:flex-start}.topbar-actions{gap:5px}.global-search{min-width:0;width:36px;padding:0 8px}.global-search input{display:none}.status-pill{font-size:0;padding:9px}.status-pill i{width:7px;height:7px}.refresh-btn{font-size:0;padding:9px}.refresh-btn span{display:none}.grid,.section-grid,.form-grid,.kpi-grid{grid-template-columns:1fr}.card{padding:15px}.section-grid .card{min-height:250px}}
+
+</style>
+</head>
+
+<body>
+<div class="layout">
+
+<aside class="sidebar">
+    <div class="logo">
+        MobileIQ
+        <small>AI SMARTPHONE INTELLIGENCE</small>
+    </div>
+
+    <div class="nav-title">SMARTPHONE INTELLIGENCE</div>
+    <nav class="nav">
+        <a href="#dashboard" data-page="dashboard">▦ Overview</a>
+        <a href="#explore" data-page="explore">▣ Smartphone Analysis</a>
+        <a href="#compare" data-page="compare">⇄ Compare Smartphones</a>
+        <div class="nav-title nav-subtitle">INFERENCE & ML</div>
+        <a href="#predict" data-page="predict">✦ Upload & Predict</a>
+        <a href="#performance" data-page="performance">▥ Model Performance</a>
+        <a href="#explainability" data-page="explainability">◈ Explainability</a>
+        <div class="nav-title nav-subtitle">DOCUMENTATION</div>
+        <a href="#brands" data-page="brands">◎ Brands & Headquarters</a>
+        <a href="#about" data-page="about">ⓘ Project Information</a>
+        <a href="#project-overview" data-page="project-overview">
+            ◈ Project Overview
+        </a>
+
+    </nav>
+</aside>
+
+<main class="main">
+
+<header class="topbar">
+    <div class="page-heading">
+        <h1 id="page-title">Dashboard</h1>
+        <p class="muted">AI-powered smartphone intelligence · MobileIQ analytics workspace</p>
+    </div>
+    <div class="topbar-actions">
+        <label class="global-search" aria-label="Search dashboard">
+            <span>⌕</span><input id="quickSearch" type="search" placeholder="Search this page…">
+        </label>
+        <span class="status-pill"><i></i> Model Ready</span>
+        <button class="refresh-btn" type="button" onclick="window.location.reload()">↻ <span>Refresh</span></button>
+    </div>
+</header>
+
+<!-- DASHBOARD -->
+
+<section id="dashboard" class="page">
+    <div class="notice-banner">
+        <strong>ⓘ Automated model inference:</strong> Predictions use your trained smartphone price-range classifier. Model evaluation metrics are calculated from the held-out test dataset.
+    </div>
+    <div class="grid kpi-grid">
+        <div class="card metric-card"><div class="metric-label">Model Accuracy</div><div class="metric-value blue">{{ metrics.accuracy if metrics else 'N/A' }}{% if metrics %}%{% endif %}</div><div class="metric-foot">Held-out test data</div></div>
+        <div class="card metric-card"><div class="metric-label">Precision</div><div class="metric-value green">{{ metrics.precision if metrics else 'N/A' }}{% if metrics %}%{% endif %}</div><div class="metric-foot">Weighted average</div></div>
+        <div class="card metric-card"><div class="metric-label">Recall</div><div class="metric-value teal">{{ metrics.recall if metrics else 'N/A' }}{% if metrics %}%{% endif %}</div><div class="metric-foot">Weighted average</div></div>
+        <div class="card metric-card"><div class="metric-label">F1 Score</div><div class="metric-value purple">{{ metrics.f1_score if metrics else 'N/A' }}{% if metrics %}%{% endif %}</div><div class="metric-foot">Weighted average</div></div>
+        <div class="card metric-card"><div class="metric-label">Price Categories</div><div class="metric-value amber">4</div><div class="metric-foot">Classes 0–3</div></div>
+        <div class="card metric-card"><div class="metric-label">Training Records</div><div class="metric-value">{{ dashboard_charts.class_counts|sum if dashboard_charts else 'N/A' }}</div><div class="metric-foot">Training dataset</div></div>
+    </div>
+
+    <div class="section-grid">
+        <div class="card"><h2>1. Price Class Distribution</h2><canvas id="classChart"></canvas></div>
+        <div class="card"><h2>2. Model Performance</h2><canvas id="performanceChart"></canvas></div>
+        <div class="card"><h2>3. Average RAM by Price Class</h2><canvas id="ramClassChart"></canvas></div>
+        <div class="card"><h2>4. Average Battery by Price Class</h2><canvas id="batteryClassChart"></canvas></div>
+        <div class="card"><h2>5. Front Camera by Price Class</h2><canvas id="frontCameraChart"></canvas></div>
+        <div class="card"><h2>6. Rear Camera by Price Class</h2><canvas id="rearCameraChart"></canvas></div>
+        <div class="card"><h2>7. Internal Memory by Price Class</h2><canvas id="memoryChart"></canvas></div>
+        <div class="card"><h2>8. Processor Clock Speed by Class</h2><canvas id="clockChart"></canvas></div>
+        <div class="card"><h2>9. Phone Weight by Price Class</h2><canvas id="weightChart"></canvas></div>
+        <div class="card"><h2>10. Talk Time by Price Class</h2><canvas id="talkChart"></canvas></div>
+        <div class="card"><h2>11. Screen Height by Price Class</h2><canvas id="screenHeightChart"></canvas></div>
+        <div class="card"><h2>12. Screen Width by Price Class</h2><canvas id="screenWidthChart"></canvas></div>
+        <div class="card"><h2>13. Pixel Width by Price Class</h2><canvas id="pixelWidthChart"></canvas></div>
+        <div class="card"><h2>14. Pixel Height by Price Class</h2><canvas id="pixelHeightChart"></canvas></div>
+        <div class="card"><h2>15. RAM Distribution</h2><canvas id="ramHistogramChart"></canvas></div>
+    </div>
+
+    <div class="card">
+        <h2>Welcome to MobileIQ</h2>
+        <p class="muted">
+            Analyse smartphone specifications, predict price categories,
+            explore model performance and compare smartphones.
+        </p>
+        <button onclick="navigate('predict')">Start Prediction →</button>
+    </div>
+</section>
+
+<!-- PREDICTION -->
+
+<section id="predict" class="page">
+    <div class="card">
+        <h2>Smartphone Price Prediction</h2>
+        <p class="muted">
+            Enter all 20 specifications to predict a price category.
+        </p>
+
+        <form action="/predict" method="POST">
+            <div class="form-grid">
+                {% set fields = [
+                    ('battery_power','Battery Power (mAh)'),
+                    ('blue','Bluetooth (0 or 1)'),
+                    ('clock_speed','Clock Speed'),
+                    ('dual_sim','Dual SIM (0 or 1)'),
+                    ('fc','Front Camera (MP)'),
+                    ('four_g','4G Support (0 or 1)'),
+                    ('int_memory','Internal Memory (GB)'),
+                    ('m_dep','Mobile Depth'),
+                    ('mobile_wt','Mobile Weight'),
+                    ('n_cores','Number of Cores'),
+                    ('pc','Primary Camera (MP)'),
+                    ('px_height','Pixel Height'),
+                    ('px_width','Pixel Width'),
+                    ('ram','RAM (MB)'),
+                    ('sc_h','Screen Height'),
+                    ('sc_w','Screen Width'),
+                    ('talk_time','Talk Time'),
+                    ('three_g','3G Support (0 or 1)'),
+                    ('touch_screen','Touch Screen (0 or 1)'),
+                    ('wifi','WiFi (0 or 1)')
+                ] %}
+
+                {% for name,label in fields %}
+                <div class="form-field">
+                    <label>{{ label }}</label>
+
+                    {% if name in [
+                        'blue','dual_sim','four_g',
+                        'three_g','touch_screen','wifi'
+                    ] %}
+                    <select name="{{ name }}" required>
+                        <option value="0">No</option>
+                        <option value="1">Yes</option>
+                    </select>
+                    {% else %}
+                    <input type="number" step="any" min="0"
+                           name="{{ name }}" required>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+
+            <button type="submit">✦ Predict & Recommend</button>
+        </form>
+
+        {% if prediction %}
+        <div class="result-box">
+            <h2>{{ prediction }}</h2>
+            <p>Model confidence: <strong>{{ confidence }}</strong></p>
+            <h3>Probability Distribution</h3>
+
+            {% for item in probabilities %}
+            <div class="probability-row">
+                Class {{ item['class'] }} — {{ item.probability }}%
+                <div class="probability-track">
+                    <div class="probability-fill"
+                         style="width:{{ item.probability }}%">
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="card" style="margin-top:20px;">
+            <h2>Recommended Smartphones for Class {{ predicted_class }}</h2>
+            <p class="muted">Matching catalogue entries. Catalogue price bands are approximate filters, not the model's learned class boundaries.</p>
+            <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;">
+                {% for phone in recommended_phones %}
+                <div class="card">
+                    {% if phone.image_url %}<img src="{{ phone.image_url }}" alt="{{ phone.brand }} {{ phone.model }}" style="width:100%;height:150px;object-fit:contain;">{% endif %}
+                    <span class="muted">{{ phone.brand }}</span>
+                    <h3>{{ phone.model }}</h3>
+                    <h2 class="green">₹{{ "{:,.0f}".format(phone.price_inr|float) }}</h2>
+                    <p>RAM: {{ phone.ram_gb }} GB</p>
+                    <p>Storage: {{ phone.storage_gb }} GB</p>
+                    <p>Battery: {{ phone.battery_mah }} mAh</p>
+                    <p>Rear Camera: {{ phone.rear_camera_mp if phone.rear_camera_mp is defined else phone.camera_mp }} MP</p>
+                    <p>Display: {{ phone.screen_inches }} inches</p>
+                    {% if phone.product_url %}<a href="{{ phone.product_url }}" target="_blank" rel="noopener">View phone details</a>{% endif %}
+                </div>
+                {% else %}
+                <p class="muted">No catalogue phones found for this class. Check data/catalogue/smartphones.csv.</p>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        {% if error %}
+        <div class="error">{{ error }}</div>
+        {% endif %}
+    </div>
+</section>
+
+<!-- MODEL PERFORMANCE -->
+
+
+<section id="performance" class="page">
+
+    <div class="card">
+        <h2>Model Evaluation & Performance</h2>
+        <p class="muted">
+            Evaluation of the trained Logistic Regression model
+            using the actual test dataset.
+        </p>
+        <p class="muted">
+            Algorithm: Logistic Regression |
+            Classes: 4 |
+            Evaluation: Test Dataset
+        </p>
+    </div>
+
+    {% if metrics %}
+
+    <!-- KPI CARDS -->
+    <div class="grid">
+        {% for label,value in [
+            ('Accuracy',metrics.accuracy),
+            ('Precision',metrics.precision),
+            ('Recall',metrics.recall),
+            ('F1 Score',metrics.f1_score)
+        ] %}
+        <div class="card">
+            <div class="metric-label">{{ label }}</div>
+            <div class="metric-value blue">
+                {{ value }}%
+            </div>
+            <p class="muted">Test dataset score</p>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- CONFUSION MATRIX -->
+
+    <!-- 3D CONFUSION MATRIX -->
+
+    <div class="card">
+        <h2>3D Confusion Matrix Visualization</h2>
+        <p class="muted">
+            Interactive 3D view of actual versus predicted smartphone price classes.
+            Rotate, zoom and hover to inspect prediction counts.
+        </p>
+
+        <div id="confusion3D"
+             style="width:100%; height:480px;">
+        </div>
+    </div>
+
+
+
+    <!-- CLASSIFICATION REPORT -->
+
+    <!-- ADDITIONAL 3D MODEL PERFORMANCE GRAPHS -->
+
+    <div class="card">
+        <h2>3D Classification Metrics</h2>
+        <p class="muted">Precision, recall and F1 score across all four price classes.</p>
+        <div id="metrics3D" style="width:100%;height:430px;"></div>
+    </div>
+
+    <div class="card">
+        <h2>3D Feature Importance</h2>
+        <p class="muted">Visual ranking of the features influencing model predictions.</p>
+        <div id="feature3D" style="width:100%;height:430px;"></div>
+    </div>
+
+    <div class="card">
+        <h2>3D Price Class Distribution</h2>
+        <p class="muted">Training dataset distribution across the four price classes.</p>
+        <div id="distribution3D" style="width:100%;height:430px;"></div>
+    </div>
+
+
+    <!-- CLASS DISTRIBUTION -->
+    <div class="card">
+        <h2>Training Dataset Class Distribution</h2>
+        <p class="muted">
+            Number of training records in each price class.
+        </p>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Price Class</th>
+                        <th>Training Records</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for class_id,count in metrics.class_distribution.items() %}
+                    <tr>
+                        <td>Class {{ class_id }}</td>
+                        <td>{{ count }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% else %}
+    <div class="card">
+        <h2>Evaluation data unavailable</h2>
+        <p class="muted">
+            Check that the trained model and test dataset are available.
+        </p>
+    </div>
+    {% endif %}
+
+</section>
+
+
+
+<!-- EXPLAINABILITY -->
+
+<section id="explainability" class="page">
+    <div class="card">
+        <h2>Model Explainability</h2>
+        <p class="muted">
+            Understand which smartphone specifications have the
+            largest coefficient magnitudes in your trained
+            Logistic Regression model.
+        </p>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <div class="metric-label">Features Analyzed</div>
+            <div class="metric-value blue">
+                {{ metrics.feature_importance|length if metrics else 0 }}
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="metric-label">Top Feature</div>
+            <div class="metric-value green">
+                {{ metrics.feature_importance[0].feature|upper
+                   if metrics and metrics.feature_importance else 'N/A' }}
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="metric-label">Highest Magnitude</div>
+            <div class="metric-value blue">
+                {{ metrics.feature_importance[0].importance
+                   if metrics and metrics.feature_importance else 'N/A' }}
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="metric-label">Model Type</div>
+            <div class="metric-value green" style="font-size:19px">
+                Logistic Regression
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Feature Importance Ranking</h2>
+        <p class="muted">
+            Average absolute coefficient across all four classes.
+            Values are calculated from your trained model.
+        </p>
+
+        {% if metrics and metrics.feature_importance %}
+        <div class="chart-container">
+            <canvas id="featureChart"></canvas>
+        </div>
+
+        <div style="margin-top:25px">
+            {% for item in metrics.feature_importance %}
+            <div class="feature-row">
+                <div class="feature-heading">
+                    <strong>{{ loop.index }}.
+                        {{ item.feature|replace('_',' ')|title }}
+                    </strong>
+                    <span class="muted">{{ item.importance }}</span>
+                </div>
+
+                <div class="feature-track">
+                    <div class="feature-fill"
+                         style="width:{{ (item.importance / metrics.feature_importance[0].importance * 100)|round(2) }}%">
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="muted">Feature importance data unavailable.</p>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <h2>Top 5 Model Insights</h2>
+
+        {% if metrics and metrics.feature_importance %}
+            {% for item in metrics.feature_importance[:5] %}
+            <div class="insight-card">
+                <h3>{{ loop.index }}. {{ item.feature|replace('_',' ')|title }}</h3>
+                <p class="muted">
+                    Average absolute coefficient magnitude:
+                    <strong>{{ item.importance }}</strong>
+                </p>
+            </div>
+            {% endfor %}
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <h2>How to Interpret Feature Importance</h2>
+        <p class="muted">
+            Larger values indicate larger average absolute model
+            coefficients. The values summarize coefficient magnitude
+            across the four classes. They do not establish causation
+            or show the direction of an individual prediction.
+        </p>
+    </div>
+</section>
+
+<!-- EXPLORE -->
+
+<section id="explore" class="page">
+    <div class="card">
+        <h2>Explore Smartphones</h2>
+        <p class="muted">
+            Browse and filter smartphones using the project catalogue.
+            Catalogue entries are illustrative sample data.
+        </p>
+
+        <form method="GET" action="/explore" class="grid"
+              style="grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap:14px; margin-top:20px;">
+
+            <input
+                type="text"
+                name="search"
+                placeholder="Search brand or model"
+                value="{{ search_query or '' }}"
+            >
+
+            <select name="brand">
+                <option value="">All brands</option>
+                {% for brand in brands %}
+                <option value="{{ brand }}"
+                    {% if selected_brand == brand %}selected{% endif %}>
+                    {{ brand }}
+                </option>
+                {% endfor %}
+            </select>
+
+            <input
+                type="number"
+                name="max_price"
+                placeholder="Maximum price (₹)"
+                min="0"
+                value="{{ max_price or '' }}"
+            >
+
+            <button type="submit">Apply Filters</button>
+            <a href="/explore" class="button">Clear Filters</a>
+        </form>
+    </div>
+
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:18px; margin-top:20px;">
+        {% for phone in phones %}
+        <div class="card">
+            <span class="muted">{{ phone.brand }}</span>
+            <h3>{{ phone.model }}</h3>
+
+            <h2>₹{{ "{:,.0f}".format(phone.price_inr) }}</h2>
+
+            <p>RAM: {{ phone.ram_gb }} GB</p>
+            <p>Storage: {{ phone.storage_gb }} GB</p>
+            <p>Battery: {{ phone.battery_mah }} mAh</p>
+            <p>Display: {{ phone.screen_inches }} inches</p>
+            <p>Camera: {{ phone.camera_mp }} MP</p>
+
+            <span class="muted">
+                Sample price category: {{ phone.price_range }}
+            </span>
+        </div>
+        {% else %}
+        <div class="card">
+            <h3>No smartphones found</h3>
+            <p class="muted">Try changing your search or filters.</p>
+        </div>
+        {% endfor %}
+    </div>
+
+    <p class="muted" style="margin-top:15px;">
+        Showing {{ phones|length }} smartphone(s).
+        Prices and specifications are illustrative, not verified offers.
+    </p>
+</section>
+
+
+
+<!-- COMPARE -->
+
+
+
+<section id="compare" class="page">
 
     <style>
-        * {
-            box-sizing: border-box;
+        .compare-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 20px;
         }
 
-        body {
-            margin: 0;
-            padding: 30px 15px;
-            font-family: Arial, sans-serif;
-            background: #f1f5f9;
-            color: #1e293b;
+        .compare-header h2 {
+            margin-bottom: 6px;
         }
 
-        .container {
-            max-width: 950px;
-            margin: auto;
-            padding: 30px;
-            background: white;
-            border-radius: 14px;
-            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+        .compare-subtitle {
+            color: #91a1bb;
+            font-size: 13px;
         }
 
-        h1 {
-            text-align: center;
-            color: #1d4ed8;
-        }
-
-        .subtitle {
-            text-align: center;
-            color: #64748b;
-            margin-bottom: 30px;
-        }
-
-        .form-grid {
+        .compare-selector-grid {
             display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 18px;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 15px;
+            margin-top: 20px;
         }
 
-        label {
+        .compare-selector {
+            background: #0b0d13;
+            border: 1px solid #252b38;
+            border-radius: 10px;
+            padding: 16px;
+        }
+
+        .compare-selector label {
             display: block;
-            margin-bottom: 7px;
-            font-weight: bold;
+            color: #aab5c8;
+            font-size: 12px;
+            margin-bottom: 10px;
         }
 
-        input, select {
+        .compare-selector select {
             width: 100%;
-            padding: 11px;
-            border: 1px solid #cbd5e1;
+            padding: 12px;
+            border: 1px solid #303849;
             border-radius: 7px;
-            font-size: 15px;
+            background: #11151f;
+            color: #e7edf8;
+            outline: none;
         }
 
-        button {
-            width: 100%;
-            margin-top: 25px;
-            padding: 14px;
-            border: none;
-            border-radius: 8px;
-            background: #2563eb;
+        .compare-actions {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .compare-button {
+            background: #dc354f;
             color: white;
-            font-size: 17px;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 7px;
+            font-weight: 600;
             cursor: pointer;
         }
 
-        button:hover {
-            background: #1d4ed8;
+        .compare-button:hover {
+            background: #bd2941;
         }
 
-        .result {
-            margin-top: 25px;
-            padding: 18px;
-            text-align: center;
-            background: #dcfce7;
-            border-radius: 8px;
+        .compare-clear {
+            color: #a78bfa;
+            padding: 12px;
+            text-decoration: underline;
         }
 
-        .error {
-            margin-top: 20px;
+        .compare-results {
+            margin-top: 22px;
+        }
+
+        .compare-table-wrapper {
+            overflow-x: auto;
+            border: 1px solid #252b38;
+            border-radius: 10px;
+        }
+
+        .compare-table {
+            width: 100%;
+            min-width: 650px;
+            border-collapse: collapse;
+            background: #11141d;
+        }
+
+        .compare-table th,
+        .compare-table td {
             padding: 15px;
-            background: #fee2e2;
-            color: #991b1b;
-            border-radius: 8px;
+            text-align: left;
+            border-bottom: 1px solid #252b38;
+            font-size: 13px;
         }
 
-        @media (max-width: 600px) {
-            .form-grid {
+        .compare-table th {
+            background: #171c28;
+            color: #aab5c8;
+        }
+
+        .compare-table td {
+            color: #e0e7f3;
+        }
+
+        .compare-table tr:hover td {
+            background: #191e2a;
+        }
+
+        .compare-table td:first-child {
+            color: #9aa8bd;
+            font-weight: 600;
+        }
+
+        .compare-phone-name {
+            color: #60a5fa;
+            font-weight: 700;
+        }
+
+        .compare-price {
+            color: #25c99a;
+            font-size: 16px;
+            font-weight: 700;
+        }
+
+        .compare-empty {
+            padding: 35px;
+            text-align: center;
+            color: #91a1bb;
+        }
+
+        @media(max-width: 850px) {
+            .compare-selector-grid {
                 grid-template-columns: 1fr;
             }
         }
     </style>
-</head>
 
-<body>
-<div class="container">
+    <div class="card">
 
-    <h1>Mobile Price Prediction</h1>
-    <p class="subtitle">
-        Enter mobile specifications to predict the price range.
-    </p>
-
-    <form action="/predict" method="POST">
-
-        <div class="form-grid">
-
+        <div class="compare-header">
             <div>
-                <label>Battery Power</label>
-                <input type="number" name="battery_power" min="0" step="any" required>
+                <h2>Smartphone Comparison Center</h2>
+                <p class="compare-subtitle">
+                    Compare smartphone specifications, prices and features side by side.
+                </p>
             </div>
 
-            <div>
-                <label>Bluetooth</label>
-                <select name="blue" required>
-                    <option value="0">No</option>
-                    <option value="1">Yes</option>
-                </select>
-            </div>
+            <span class="green">● Catalogue Connected</span>
+        </div>
 
-            <div>
-                <label>Clock Speed</label>
-                <input type="number" name="clock_speed" min="0" step="any" required>
-            </div>
+        <div class="card" style="background:#0d111b;">
 
-            <div>
-                <label>Dual SIM</label>
-                <select name="dual_sim" required>
-                    <option value="0">No</option>
-                    <option value="1">Yes</option>
-                </select>
-            </div>
+            <h3>Select Smartphones</h3>
 
-            <div>
-                <label>Front Camera (FC)</label>
-                <input type="number" name="fc" min="0" step="any" required>
-            </div>
+            <p class="muted">
+                Choose two or three smartphones from your catalogue.
+            </p>
 
-            <div>
-                <label>4G Support</label>
-                <select name="four_g" required>
-                    <option value="0">No</option>
-                    <option value="1">Yes</option>
-                </select>
-            </div>
+            <form action="/compare" method="GET">
 
-            <div>
-                <label>Internal Memory</label>
-                <input type="number" name="int_memory" min="0" step="any" required>
-            </div>
+                <div class="compare-selector-grid">
 
-            <div>
-                <label>Mobile Depth</label>
-                <input type="number" name="m_dep" min="0" step="any" required>
-            </div>
+                    {% for slot in range(1, 4) %}
 
-            <div>
-                <label>Mobile Weight</label>
-                <input type="number" name="mobile_wt" min="0" step="any" required>
-            </div>
+                    <div class="compare-selector">
 
-            <div>
-                <label>Number of Cores</label>
-                <input type="number" name="n_cores" min="1" step="any" required>
-            </div>
+                        <label>
+                            Smartphone {{ slot }}
+                        </label>
 
-            <div>
-                <label>Primary Camera (PC)</label>
-                <input type="number" name="pc" min="0" step="any" required>
-            </div>
+                        <select name="phone{{ slot }}">
 
-            <div>
-                <label>Pixel Height</label>
-                <input type="number" name="px_height" min="0" step="any" required>
-            </div>
+                            <option value="">
+                                Select a smartphone
+                            </option>
 
-            <div>
-                <label>Pixel Width</label>
-                <input type="number" name="px_width" min="0" step="any" required>
-            </div>
+                            {% for phone in available_phones %}
 
-            <div>
-                <label>RAM</label>
-                <input type="number" name="ram" min="0" step="any" required>
-            </div>
+                            <option
+                                value="{{ phone.phone_key }}"
+                                {% if phone.phone_key in selected_keys
+                                   and selected_keys.index(phone.phone_key) == slot - 1 %}
+                                    selected
+                                {% endif %}
+                            >
+                                {{ phone.brand }} {{ phone.model }}
+                            </option>
 
-            <div>
-                <label>Screen Height</label>
-                <input type="number" name="sc_h" min="0" step="any" required>
-            </div>
+                            {% endfor %}
 
-            <div>
-                <label>Screen Width</label>
-                <input type="number" name="sc_w" min="0" step="any" required>
-            </div>
+                        </select>
 
-            <div>
-                <label>Talk Time</label>
-                <input type="number" name="talk_time" min="0" step="any" required>
-            </div>
+                    </div>
 
-            <div>
-                <label>3G Support</label>
-                <select name="three_g" required>
-                    <option value="0">No</option>
-                    <option value="1">Yes</option>
-                </select>
-            </div>
+                    {% endfor %}
 
-            <div>
-                <label>Touch Screen</label>
-                <select name="touch_screen" required>
-                    <option value="0">No</option>
-                    <option value="1">Yes</option>
-                </select>
-            </div>
+                </div>
 
-            <div>
-                <label>WiFi</label>
-                <select name="wifi" required>
-                    <option value="0">No</option>
-                    <option value="1">Yes</option>
-                </select>
-            </div>
+                <div class="compare-actions">
+
+                    <button type="submit" class="compare-button">
+                        ⇄ Compare Smartphones
+                    </button>
+
+                    <a href="/compare" class="compare-clear">
+                        Clear Selection
+                    </a>
+
+                </div>
+
+            </form>
 
         </div>
 
-        <button type="submit">Predict Mobile Price Range</button>
-    </form>
-
-    {% if prediction %}
-    <div class="result">
-        <h2>{{ prediction }}</h2>
-        <p>Model confidence: {{ confidence }}</p>
     </div>
+
+    {% if selected_phones|length >= 2 %}
+
+    <div class="card compare-results">
+
+        <div class="compare-header">
+
+            <div>
+                <h2>Comparison Results</h2>
+                <p class="compare-subtitle">
+                    Side-by-side specification analysis
+                </p>
+            </div>
+
+            <span class="green">
+                {{ selected_phones|length }} Smartphones Selected
+            </span>
+
+        </div>
+
+        <div class="compare-table-wrapper">
+
+            <table class="compare-table">
+
+                <thead>
+                    <tr>
+                        <th>Specifications</th>
+
+                        {% for phone in selected_phones %}
+                        <th>
+                            <span class="compare-phone-name">
+                                {{ phone.brand }}
+                            </span>
+                            <br>
+                            {{ phone.model }}
+                        </th>
+                        {% endfor %}
+
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    <tr>
+                        <td>Price</td>
+                        {% for phone in selected_phones %}
+                        <td class="compare-price">
+                            ₹{{ "{:,.0f}".format(phone.price_inr|float) }}
+                        </td>
+                        {% endfor %}
+                    </tr>
+
+                    {% set specifications = [
+                        ('RAM', 'ram_gb', ' GB'),
+                        ('Storage', 'storage_gb', ' GB'),
+                        ('Battery', 'battery_mah', ' mAh'),
+                        ('Display Size', 'screen_inches', ' inches'),
+                        ('Rear Camera', 'rear_camera_mp', ' MP'),
+                        ('Front Camera', 'front_camera_mp', ' MP'),
+                        ('Processor', 'processor', ''),
+                        ('Operating System', 'os', ''),
+                        ('4G Support', 'four_g', ''),
+                        ('5G Support', 'five_g', ''),
+                        ('Refresh Rate', 'refresh_rate_hz', ' Hz'),
+                        ('Display Type', 'display_type', ''),
+                        ('Fast Charging', 'fast_charging_w', ' W'),
+                        ('Weight', 'weight_g', ' g'),
+                        ('Launch Year', 'launch_year', '')
+                    ] %}
+
+                    {% for label, key, unit in specifications %}
+
+                    <tr>
+                        <td>{{ label }}</td>
+
+                        {% for phone in selected_phones %}
+
+                        <td>
+                            {% set value = phone.get(key) %}
+
+                            {% if value is none or value == '' %}
+                                —
+                            {% elif key in ['four_g', 'five_g'] %}
+                                {{ 'Yes' if value|string|lower in ['1', 'true', 'yes'] else 'No' }}
+                            {% else %}
+                                {{ value }}{{ unit }}
+                            {% endif %}
+                        </td>
+
+                        {% endfor %}
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        <p class="muted" style="margin-top:15px;">
+            Comparison is based on the smartphone catalogue.
+            Prices are indicative and should be verified before purchase.
+        </p>
+
+    </div>
+
+    {% elif selected_phones|length == 1 %}
+
+    <div class="card compare-empty">
+        <h3>Select at least one more smartphone</h3>
+        <p>Choose two or three smartphones to view their comparison.</p>
+    </div>
+
+    {% else %}
+
+    <div class="card compare-empty">
+        <h3>Ready to Compare?</h3>
+        <p>
+            Select two or three smartphones above to see their
+            specifications and prices side by side.
+        </p>
+    </div>
+
     {% endif %}
 
-    {% if error %}
-    <div class="error">
-        {{ error }}
-    </div>
-    {% endif %}
+</section>
+<!-- BRANDS -->
 
-</div>
+<section id="brands" class="page">
+    <div class="card">
+        <h2>Brands & Headquarters</h2>
+        <p class="muted">
+            Brand headquarters and interactive geographical map
+            will be developed in the next stage.
+        </p>
+    </div>
+</section>
+
+<!-- ABOUT -->
+
+<!-- ABOUT / PROJECT INFORMATION -->
+
+<section id="about" class="page">
+
+    <div class="card">
+        <h2>MobileIQ — AI Smartphone Intelligence Platform</h2>
+        <p class="muted">
+            An end-to-end machine learning application for smartphone
+            price-category prediction, model evaluation, and smartphone analysis.
+        </p>
+
+        <div class="grid">
+            <div class="insight-card">
+                <h3>2,000</h3>
+                <p class="muted">Dataset Records</p>
+            </div>
+            <div class="insight-card">
+                <h3>20</h3>
+                <p class="muted">Input Features</p>
+            </div>
+            <div class="insight-card">
+                <h3>4</h3>
+                <p class="muted">Price Categories</p>
+            </div>
+            <div class="insight-card">
+                <h3>98.25%</h3>
+                <p class="muted">Model Accuracy</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>1. Project Introduction</h2>
+        <p>
+            MobileIQ is a machine learning-based smartphone intelligence
+            platform. It analyses hardware specifications and predicts
+            the smartphone's relative price category.
+        </p>
+        <p class="muted">
+            The platform combines machine learning, data analysis,
+            interactive visualisation, and a smartphone catalogue
+            in one application.
+        </p>
+    </div>
+
+    <div class="card">
+        <h2>2. Problem Statement & Objectives</h2>
+        <p>
+            Smartphone prices depend on several hardware specifications.
+            Analysing these specifications manually can make comparison
+            and price-category estimation difficult.
+        </p>
+        <h3>Project Objectives</h3>
+        <ul>
+            <li>Analyse smartphone hardware specifications.</li>
+            <li>Predict price categories using machine learning.</li>
+            <li>Evaluate model performance using classification metrics.</li>
+            <li>Identify influential features through explainability.</li>
+            <li>Explore and compare smartphone catalogue information.</li>
+            <li>Present analytical results through an interactive dashboard.</li>
+        </ul>
+    </div>
+
+    <div class="card">
+        <h2>3. Dataset & Feature Analysis</h2>
+        <p>
+            The machine learning dataset contains 2,000 records,
+            20 input features, and one target column named
+            <strong>price_range</strong>.
+        </p>
+        <h3>Feature Categories</h3>
+        <ul>
+            <li><strong>Hardware:</strong> RAM, battery power, mobile weight,
+                internal memory and processor cores.</li>
+            <li><strong>Display:</strong> Screen dimensions and pixel resolution.</li>
+            <li><strong>Camera:</strong> Front camera and primary camera values.</li>
+            <li><strong>Connectivity:</strong> 3G, 4G, Wi-Fi, Bluetooth and dual SIM.</li>
+            <li><strong>Other:</strong> Clock speed, talk time, touch screen
+                and mobile depth.</li>
+        </ul>
+        <p class="muted">
+            The target contains four classes (0–3). These are relative
+            categories from the original dataset, not fixed prices in INR.
+        </p>
+    </div>
+
+    <div class="card">
+        <h2>4. Machine Learning Methodology</h2>
+        <p>
+            MobileIQ uses a Logistic Regression classification model
+            with StandardScaler for feature scaling.
+        </p>
+        <h3>Workflow</h3>
+        <ol>
+            <li>Load and inspect the dataset.</li>
+            <li>Prepare the input features and target variable.</li>
+            <li>Split data for model training and evaluation.</li>
+            <li>Scale the input features using StandardScaler.</li>
+            <li>Train the Logistic Regression classifier.</li>
+            <li>Generate predictions and evaluate model performance.</li>
+            <li>Integrate the trained model into the Flask application.</li>
+        </ol>
+    </div>
+
+    <div class="card">
+        <h2>5. Model Performance & Explainability</h2>
+        <p>
+            The trained model is evaluated using accuracy, precision,
+            recall, F1-score, and a confusion matrix.
+        </p>
+        <ul>
+            <li><strong>Accuracy:</strong> 98.25%</li>
+            <li><strong>Precision:</strong> 98.26%</li>
+            <li><strong>Recall:</strong> 98.25%</li>
+            <li><strong>F1-score:</strong> 98.25%</li>
+        </ul>
+        <p>
+            The Explainability section analyses the average absolute
+            model coefficients to show which features have greater
+            influence on the classification model.
+        </p>
+        <p class="muted">
+            Feature importance indicates coefficient magnitude;
+            it does not establish causation.
+        </p>
+    </div>
+
+    <div class="card">
+        <h2>6. Application Modules & Technology Stack</h2>
+        <h3>Application Modules</h3>
+        <ul>
+            <li>Dashboard and model summary</li>
+            <li>Smartphone price-category prediction</li>
+            <li>Model performance and evaluation</li>
+            <li>Model explainability and feature analysis</li>
+            <li>Smartphone catalogue and filtering</li>
+            <li>Smartphone comparison</li>
+            <li>Brand headquarters and geographical visualisation</li>
+        </ul>
+
+        <h3>Technology Stack</h3>
+        <ul>
+            <li><strong>Programming:</strong> Python, JavaScript</li>
+            <li><strong>Data Analysis:</strong> Pandas, NumPy</li>
+            <li><strong>Machine Learning:</strong> Scikit-learn</li>
+            <li><strong>Backend:</strong> Flask</li>
+            <li><strong>Frontend:</strong> HTML, CSS</li>
+            <li><strong>Visualisation:</strong> Plotly and Chart.js</li>
+        </ul>
+
+        <h3>Future Scope</h3>
+        <p class="muted">
+            Future improvements may include live smartphone price
+            integration, additional machine learning models,
+            recommendation features, and regularly updated catalogue data.
+        </p>
+    </div>
+
+    <div class="card">
+        <h2>Project Summary</h2>
+        <p>
+            MobileIQ demonstrates how data analysis and machine learning
+            can be combined to build a practical smartphone intelligence
+            application. It brings prediction, model evaluation,
+            explainability, and smartphone exploration into one platform.
+        </p>
+    </div>
+
+</section>
+
+
+
+<!-- PROJECT INFORMATION -->
+
+<section id="about" class="page">
+
+    <!-- 01. PROJECT INTRODUCTION -->
+    <div class="card">
+        <h2>01. Project Introduction</h2>
+        <p class="muted">
+            MobileIQ — AI-Powered Smartphone Intelligence Platform
+        </p>
+        <p>
+            MobileIQ is a machine learning-based web application
+            developed to analyse smartphone hardware specifications
+            and predict relative smartphone price categories.
+            It combines data analysis, machine learning and interactive
+            visualisation in one platform.
+        </p>
+        <p class="muted">
+            The project demonstrates how data science techniques can
+            transform smartphone specification data into meaningful
+            insights and predictions.
+        </p>
+    </div>
+
+    <!-- 02. PROBLEM STATEMENT AND OBJECTIVES -->
+    <div class="card">
+        <h2>02. Problem Statement & Objectives</h2>
+        <p>
+            Smartphones have different hardware configurations,
+            making specification-based analysis useful for
+            understanding product characteristics and price segments.
+            MobileIQ provides a structured approach to this analysis.
+        </p>
+        <h3>Project Objectives</h3>
+        <ul>
+            <li>Analyse smartphone hardware specifications.</li>
+            <li>Prepare data for machine learning.</li>
+            <li>Predict relative price categories.</li>
+            <li>Evaluate classification model performance.</li>
+            <li>Explore and compare smartphone specifications.</li>
+            <li>Present insights through an interactive dashboard.</li>
+        </ul>
+    </div>
+
+    <!-- 03. DATASET AND FEATURE ANALYSIS -->
+    <div class="card">
+        <h2>03. Dataset & Feature Analysis</h2>
+        <p>
+            The classification dataset contains 2,000 records and
+            20 input features used to predict smartphone price classes.
+        </p>
+
+        <div class="grid">
+            <div class="insight-card">
+                <strong>2,000</strong>
+                <p class="muted">Dataset records</p>
+            </div>
+            <div class="insight-card">
+                <strong>20</strong>
+                <p class="muted">Input features</p>
+            </div>
+            <div class="insight-card">
+                <strong>4</strong>
+                <p class="muted">Target classes (0–3)</p>
+            </div>
+        </div>
+
+        <h3>Important Features</h3>
+        <ul>
+            <li>RAM and internal memory</li>
+            <li>Battery power and mobile weight</li>
+            <li>Front and primary camera specifications</li>
+            <li>Screen dimensions and pixel resolution</li>
+            <li>Bluetooth, Wi-Fi, 3G and 4G connectivity</li>
+            <li>Processor clock speed and number of cores</li>
+        </ul>
+
+        <p class="muted">
+            Note: The four target classes represent relative price
+            categories in the original dataset, not fixed market prices.
+        </p>
+    </div>
+
+    <!-- 04. MACHINE LEARNING METHODOLOGY -->
+    <div class="card">
+        <h2>04. Machine Learning Methodology</h2>
+        <p>
+            MobileIQ uses a Scikit-learn machine learning pipeline
+            with feature scaling and Logistic Regression for
+            classification.
+        </p>
+
+        <div class="insight-card">
+            <strong>Step 1 — Data Preparation</strong>
+            <p class="muted">
+                Organise the smartphone dataset and identify
+                input features and the target variable.
+            </p>
+        </div>
+
+        <div class="insight-card">
+            <strong>Step 2 — Feature Scaling</strong>
+            <p class="muted">
+                Apply StandardScaler to standardise the input features.
+            </p>
+        </div>
+
+        <div class="insight-card">
+            <strong>Step 3 — Model Training</strong>
+            <p class="muted">
+                Train the Logistic Regression classification model.
+            </p>
+        </div>
+
+        <div class="insight-card">
+            <strong>Step 4 — Prediction</strong>
+            <p class="muted">
+                Use the trained pipeline to predict a smartphone's
+                relative price category.
+            </p>
+        </div>
+    </div>
+
+    <!-- 05. MODEL PERFORMANCE AND EXPLAINABILITY -->
+    <div class="card">
+        <h2>05. Model Performance & Explainability</h2>
+        <p>
+            The model is evaluated using standard classification
+            metrics to understand its predictive performance.
+        </p>
+
+        <div class="grid">
+            <div class="insight-card">
+                <strong>98.25%</strong>
+                <p class="muted">Accuracy</p>
+            </div>
+            <div class="insight-card">
+                <strong>98.26%</strong>
+                <p class="muted">Precision</p>
+            </div>
+            <div class="insight-card">
+                <strong>98.25%</strong>
+                <p class="muted">Recall</p>
+            </div>
+            <div class="insight-card">
+                <strong>98.25%</strong>
+                <p class="muted">F1 Score</p>
+            </div>
+        </div>
+
+        <h3>Model Evaluation</h3>
+        <p class="muted">
+            The application includes classification reports,
+            a confusion matrix and visual performance analysis.
+        </p>
+
+        <h3>Feature Explainability</h3>
+        <p class="muted">
+            Feature importance analysis highlights the contribution
+            of smartphone specifications. RAM, battery power,
+            pixel dimensions and mobile weight are among the
+            important features identified in the analysis.
+        </p>
+    </div>
+
+    <!-- 06. APPLICATION, TECHNOLOGY AND FUTURE SCOPE -->
+    <div class="card">
+        <h2>06. Application, Technology Stack & Future Scope</h2>
+
+        <h3>Application Modules</h3>
+        <ul>
+            <li>Overview dashboard and analytical charts</li>
+            <li>Smartphone price prediction</li>
+            <li>Smartphone catalogue and analysis</li>
+            <li>Side-by-side smartphone comparison</li>
+            <li>Brand headquarters and global visualisation</li>
+            <li>Model performance and explainability</li>
+        </ul>
+
+        <h3>Technology Stack</h3>
+        <div class="grid">
+            <div class="insight-card">
+                <strong>Python</strong>
+                <p class="muted">Programming and data processing</p>
+            </div>
+            <div class="insight-card">
+                <strong>Pandas</strong>
+                <p class="muted">Data analysis and manipulation</p>
+            </div>
+            <div class="insight-card">
+                <strong>Scikit-learn</strong>
+                <p class="muted">Machine learning</p>
+            </div>
+            <div class="insight-card">
+                <strong>Flask</strong>
+                <p class="muted">Web application backend</p>
+            </div>
+            <div class="insight-card">
+                <strong>HTML & CSS</strong>
+                <p class="muted">Frontend interface</p>
+            </div>
+            <div class="insight-card">
+                <strong>JavaScript & Plotly</strong>
+                <p class="muted">Interactive visualisation</p>
+            </div>
+        </div>
+
+        <h3>Future Scope</h3>
+        <ul>
+            <li>Integrate regularly updated smartphone market prices.</li>
+            <li>Expand the smartphone catalogue.</li>
+            <li>Explore additional machine learning algorithms.</li>
+            <li>Develop personalised smartphone recommendations.</li>
+            <li>Introduce more advanced analytical insights.</li>
+        </ul>
+
+        <p class="muted">
+            MobileIQ demonstrates the practical application of
+            data science, machine learning and web development
+            in a unified smartphone intelligence platform.
+        </p>
+    </div>
+
+</section>
+
+
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script>
+const titles = {
+    dashboard:"Dashboard",
+    predict:"Predict & Recommend",
+    performance:"Model Performance",
+    explainability:"Explainability",
+    explore:"Explore Smartphones",
+    compare:"Compare Smartphones",
+    brands:"Brands & Headquarters",
+    about:"About Project"
+};
+
+function navigate(page) {
+    if (!titles[page]) page = "dashboard";
+
+    document.querySelectorAll(".page").forEach(section => {
+        section.classList.toggle("active",section.id === page);
+    });
+
+    document.querySelectorAll(".nav a").forEach(link => {
+        link.classList.toggle("active",link.dataset.page === page);
+    });
+
+    document.getElementById("page-title").textContent = titles[page];
+
+
+    history.replaceState(null,"","#" + page);
+
+    if (page === "explainability" && window.featureChartInstance) {
+        window.featureChartInstance.resize();
+    }
+}
+
+document.querySelectorAll(".nav a").forEach(link => {
+    link.addEventListener("click",event => {
+        event.preventDefault();
+        navigate(link.dataset.page);
+    });
+});
+
+
+const quickSearch = document.getElementById("quickSearch");
+if (quickSearch) {
+  quickSearch.addEventListener("input", () => {
+    const q = quickSearch.value.trim().toLowerCase();
+    const active = document.querySelector(".page.active");
+    if (!active) return;
+    active.querySelectorAll(".card").forEach(card => {
+      card.style.display = (!q || card.innerText.toLowerCase().includes(q)) ? "" : "none";
+    });
+  });
+}
+
+const initialPage = location.hash.replace("#","");
+navigate(titles[initialPage] ? initialPage : "{{ page or 'dashboard' }}");
+
+{% if metrics and dashboard_charts %}
+
+
+// ==========================================
+// 3D GRAPH 1: CLASSIFICATION METRICS
+// ==========================================
+
+const metricClasses = ["Class 0", "Class 1", "Class 2", "Class 3"];
+
+const precisionValues = [
+    {% for i in ['0','1','2','3'] %}
+    {{ (metrics.class_report[i].precision * 100)|round(2) }}{% if not loop.last %},{% endif %}
+    {% endfor %}
+];
+
+const recallValues = [
+    {% for i in ['0','1','2','3'] %}
+    {{ (metrics.class_report[i].recall * 100)|round(2) }}{% if not loop.last %},{% endif %}
+    {% endfor %}
+];
+
+const f1Values = [
+    {% for i in ['0','1','2','3'] %}
+    {{ (metrics.class_report[i]['f1-score'] * 100)|round(2) }}{% if not loop.last %},{% endif %}
+    {% endfor %}
+];
+
+const metricTraces = [
+    {name:"Precision", y:0, values:precisionValues, color:"#438cff"},
+    {name:"Recall", y:1, values:recallValues, color:"#25bda5"},
+    {name:"F1 Score", y:2, values:f1Values, color:"#e5a34b"}
+].map(metric => ({
+    type:"scatter3d",
+    mode:"lines+markers",
+    name:metric.name,
+    x:[0,1,2,3],
+    y:[metric.y,metric.y,metric.y,metric.y],
+    z:metric.values,
+    line:{width:7,color:metric.color},
+    marker:{size:6,color:metric.color},
+    text:metricClasses,
+    hovertemplate:
+        "%{text}<br>" + metric.name + ": %{z:.2f}%<extra></extra>"
+}));
+
+Plotly.newPlot("metrics3D", metricTraces, {
+    paper_bgcolor:"#11141d",
+    font:{color:"#dce7f8"},
+    scene:{
+        xaxis:{title:"Price Class",tickvals:[0,1,2,3],ticktext:metricClasses},
+        yaxis:{title:"Metric",tickvals:[0,1,2],ticktext:["Precision","Recall","F1 Score"]},
+        zaxis:{title:"Score (%)",range:[0,100]},
+        bgcolor:"#11141d"
+    },
+    margin:{l:0,r:0,b:0,t:20},
+    autosize:true
+}, {responsive:true,displaylogo:false});
+
+
+// ==========================================
+// 3D GRAPH 2: FEATURE IMPORTANCE
+// ==========================================
+
+const featureNames = {{ metrics.feature_importance[:12]|map(attribute='feature')|list|tojson }};
+const featureValues = {{ metrics.feature_importance[:12]|map(attribute='importance')|list|tojson }};
+
+Plotly.newPlot("feature3D", [{
+    type:"scatter3d",
+    mode:"markers+text",
+    x:featureNames.map((_,i)=>i),
+    y:featureNames.map(()=>0),
+    z:featureValues,
+    text:featureNames,
+    textposition:"top center",
+    marker:{
+        size:featureValues.map(v=>Math.max(5,Math.min(16,5+v*10))),
+        color:featureValues,
+        colorscale:"Viridis",
+        showscale:true,
+        colorbar:{title:"Importance"}
+    },
+    hovertemplate:
+        "%{text}<br>Importance: %{z:.4f}<extra></extra>"
+}], {
+    paper_bgcolor:"#11141d",
+    font:{color:"#dce7f8"},
+    scene:{
+        xaxis:{title:"Feature Index",tickvals:featureNames.map((_,i)=>i),ticktext:featureNames},
+        yaxis:{title:"Feature Axis",visible:false},
+        zaxis:{title:"Importance"},
+        bgcolor:"#11141d"
+    },
+    margin:{l:0,r:0,b:0,t:20},
+    autosize:true
+}, {responsive:true,displaylogo:false});
+
+
+// ==========================================
+// 3D GRAPH 3: PRICE CLASS DISTRIBUTION
+// ==========================================
+
+const distributionValues = [
+    {% for i in ['0','1','2','3'] %}
+    {{ metrics.class_distribution.get(i, metrics.class_distribution.get(i|int, 0)) }}{% if not loop.last %},{% endif %}
+    {% endfor %}
+];
+
+Plotly.newPlot("distribution3D", [{
+    type:"scatter3d",
+    mode:"markers+lines+text",
+    x:[0,1,2,3],
+    y:[0,0,0,0],
+    z:distributionValues,
+    text:distributionValues.map(v=>"Records: "+v),
+    textposition:"top center",
+    marker:{
+        size:10,
+        color:distributionValues,
+        colorscale:"Teal",
+        showscale:true,
+        colorbar:{title:"Records"}
+    },
+    line:{color:"#25bda5",width:6},
+    hovertemplate:
+        "Class %{x}<br>Records: %{z}<extra></extra>"
+}], {
+    paper_bgcolor:"#11141d",
+    font:{color:"#dce7f8"},
+    scene:{
+        xaxis:{title:"Price Class",tickvals:[0,1,2,3],ticktext:metricClasses},
+        yaxis:{title:"Distribution Axis",visible:false},
+        zaxis:{title:"Training Records"},
+        bgcolor:"#11141d"
+    },
+    margin:{l:0,r:0,b:0,t:20},
+    autosize:true
+}, {responsive:true,displaylogo:false});
+
+const classLabels = {{ dashboard_charts.class_labels|tojson }};
+
+// 3D Confusion Matrix
+const confusionData = {{ metrics.confusion_matrix|tojson }};
+
+const actualClasses = ["Class 0", "Class 1", "Class 2", "Class 3"];
+const predictedClasses = ["Class 0", "Class 1", "Class 2", "Class 3"];
+
+const confusion3D = document.getElementById("confusion3D");
+
+if (confusion3D && window.Plotly) {
+    Plotly.newPlot(
+        confusion3D,
+        [{
+            type: "surface",
+            x: [0, 1, 2, 3],
+            y: [0, 1, 2, 3],
+            z: confusionData,
+            colorscale: [
+                [0, "#111827"],
+                [0.5, "#2878c8"],
+                [1, "#25bda5"]
+            ],
+            colorbar: {
+                title: "Predictions",
+                tickfont: {color: "#dce7f8"},
+                titlefont: {color: "#dce7f8"}
+            },
+            hovertemplate:
+                "Actual: %{y}<br>" +
+                "Predicted: %{x}<br>" +
+                "Count: %{z}<extra></extra>"
+        }],
+        {
+            paper_bgcolor: "#11141d",
+            plot_bgcolor: "#11141d",
+            font: {color: "#dce7f8"},
+            scene: {
+                xaxis: {
+                    title: "Predicted Class",
+                    tickvals: [0, 1, 2, 3],
+                    ticktext: predictedClasses,
+                    color: "#dce7f8",
+                    gridcolor: "#30394b"
+                },
+                yaxis: {
+                    title: "Actual Class",
+                    tickvals: [0, 1, 2, 3],
+                    ticktext: actualClasses,
+                    color: "#dce7f8",
+                    gridcolor: "#30394b"
+                },
+                zaxis: {
+                    title: "Prediction Count",
+                    color: "#dce7f8",
+                    gridcolor: "#30394b"
+                },
+                bgcolor: "#11141d"
+            },
+            margin: {l: 0, r: 0, b: 0, t: 20},
+            autosize: true
+        },
+        {
+            responsive: true,
+            displaylogo: false
+        }
+    );
+}
+
+const chartText = "#91a1bb";
+const baseOptions = {responsive:true, maintainAspectRatio:true, plugins:{legend:{labels:{color:chartText}}}, scales:{x:{ticks:{color:chartText}}, y:{beginAtZero:true,ticks:{color:chartText}}}};
+function makeBar(id, labels, values, label, color="#438cff") {
+    const el = document.getElementById(id);
+    if (!el) return;
+    new Chart(el, {type:"bar", data:{labels:labels,datasets:[{label:label,data:values,backgroundColor:color,borderRadius:6}]},options:baseOptions});
+}
+function makeLine(id, labels, values, label, color="#25bda5") {
+    const el = document.getElementById(id);
+    if (!el) return;
+    new Chart(el, {type:"line", data:{labels:labels,datasets:[{label:label,data:values,borderColor:color,backgroundColor:color,tension:.3,fill:false}]},options:baseOptions});
+}
+makeBar("classChart", classLabels, {{ dashboard_charts.class_counts|tojson }}, "Training records");
+makeBar("performanceChart", ["Accuracy","Precision","Recall","F1 Score"], [{{ metrics.accuracy }},{{ metrics.precision }},{{ metrics.recall }},{{ metrics.f1_score }}], "Score (%)", "#25bda5");
+makeBar("ramClassChart", classLabels, {{ dashboard_charts.ram_by_class|tojson }}, "Average RAM (MB)", "#9475ff");
+makeBar("batteryClassChart", classLabels, {{ dashboard_charts.battery_by_class|tojson }}, "Average battery (mAh)", "#e5a34b");
+makeBar("frontCameraChart", classLabels, {{ dashboard_charts.front_camera_by_class|tojson }}, "Average front camera (MP)");
+makeBar("rearCameraChart", classLabels, {{ dashboard_charts.rear_camera_by_class|tojson }}, "Average rear camera (MP)", "#25bda5");
+makeBar("memoryChart", classLabels, {{ dashboard_charts.internal_memory_by_class|tojson }}, "Average internal memory (GB)", "#9475ff");
+makeLine("clockChart", classLabels, {{ dashboard_charts.clock_speed_by_class|tojson }}, "Average clock speed (GHz)");
+makeBar("weightChart", classLabels, {{ dashboard_charts.weight_by_class|tojson }}, "Average weight (g)", "#e5a34b");
+makeLine("talkChart", classLabels, {{ dashboard_charts.talk_time_by_class|tojson }}, "Average talk time (hours)");
+makeBar("screenHeightChart", classLabels, {{ dashboard_charts.screen_height_by_class|tojson }}, "Average screen height (cm)");
+makeBar("screenWidthChart", classLabels, {{ dashboard_charts.screen_width_by_class|tojson }}, "Average screen width (cm)", "#25bda5");
+makeLine("pixelWidthChart", classLabels, {{ dashboard_charts.pixel_width_by_class|tojson }}, "Average pixel width");
+makeLine("pixelHeightChart", classLabels, {{ dashboard_charts.pixel_height_by_class|tojson }}, "Average pixel height", "#9475ff");
+makeBar("ramHistogramChart", {{ dashboard_charts.ram_hist_labels|tojson }}, {{ dashboard_charts.ram_hist_values|tojson }}, "Number of records", "#e5a34b");
+
+{% if metrics.feature_importance %}
+window.featureChartInstance = new Chart(
+    document.getElementById("featureChart"),
+    {
+        type:"bar",
+        data:{
+            labels:{{ metrics.feature_importance|map(attribute='feature')|list|tojson }},
+            datasets:[{
+                label:"Average Absolute Coefficient",
+                data:{{ metrics.feature_importance|map(attribute='importance')|list|tojson }},
+                backgroundColor:"#3988ff",
+                borderRadius:5
+            }]
+        },
+        options:{
+            indexAxis:"y",
+            responsive:true,
+            maintainAspectRatio:false,
+            plugins:{
+                legend:{display:false}
+            },
+            scales:{
+                x:{
+                    beginAtZero:true,
+                    ticks:{color:"#91a1bb"}
+                },
+                y:{
+                    ticks:{color:"#dce7f8",font:{size:11}}
+                }
+            }
+        }
+    }
+);
+{% endif %}
+{% endif %}
+</script>
+
 </body>
 </html>

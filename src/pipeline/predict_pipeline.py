@@ -1,3 +1,4 @@
+
 import os
 import joblib
 import pandas as pd
@@ -57,9 +58,19 @@ class PredictPipeline:
         model = joblib.load(model_path)
 
         prediction = model.predict(features)
-        probabilities = model.predict_proba(features)
+        probabilities = model.predict_proba(features)[0]
 
         predicted_class = int(prediction[0])
-        confidence = float(max(probabilities[0]) * 100)
+        confidence = float(max(probabilities) * 100)
 
-        return predicted_class, confidence
+        probability_details = []
+
+        for class_label, probability in zip(
+            model.classes_, probabilities
+        ):
+            probability_details.append({
+                "class": int(class_label),
+                "probability": round(float(probability) * 100, 2)
+            })
+
+        return predicted_class, confidence, probability_details

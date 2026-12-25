@@ -1,0 +1,252 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mobile Price Prediction</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 30px 15px;
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            color: #1e293b;
+        }
+
+        .container {
+            max-width: 950px;
+            margin: auto;
+            padding: 30px;
+            background: white;
+            border-radius: 14px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+        }
+
+        h1 {
+            text-align: center;
+            color: #1d4ed8;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #64748b;
+            margin-bottom: 30px;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 18px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 7px;
+            font-weight: bold;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 11px;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+            font-size: 15px;
+        }
+
+        button {
+            width: 100%;
+            margin-top: 25px;
+            padding: 14px;
+            border: none;
+            border-radius: 8px;
+            background: #2563eb;
+            color: white;
+            font-size: 17px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        .result {
+            margin-top: 25px;
+            padding: 18px;
+            text-align: center;
+            background: #dcfce7;
+            border-radius: 8px;
+        }
+
+        .error {
+            margin-top: 20px;
+            padding: 15px;
+            background: #fee2e2;
+            color: #991b1b;
+            border-radius: 8px;
+        }
+
+        @media (max-width: 600px) {
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <h1>Mobile Price Prediction</h1>
+    <p class="subtitle">
+        Enter mobile specifications to predict the price range.
+    </p>
+
+    <form action="/predict" method="POST">
+
+        <div class="form-grid">
+
+            <div>
+                <label>Battery Power</label>
+                <input type="number" name="battery_power" min="0" step="any" required>
+            </div>
+
+            <div>
+                <label>Bluetooth</label>
+                <select name="blue" required>
+                    <option value="0">No</option>
+                    <option value="1">Yes</option>
+                </select>
+            </div>
+
+            <div>
+                <label>Clock Speed</label>
+                <input type="number" name="clock_speed" min="0" step="any" required>
+            </div>
+
+            <div>
+                <label>Dual SIM</label>
+                <select name="dual_sim" required>
+                    <option value="0">No</option>
+                    <option value="1">Yes</option>
+                </select>
+            </div>
+
+            <div>
+                <label>Front Camera (FC)</label>
+                <input type="number" name="fc" min="0" step="any" required>
+            </div>
+
+            <div>
+                <label>4G Support</label>
+                <select name="four_g" required>
+                    <option value="0">No</option>
+                    <option value="1">Yes</option>
+                </select>
+            </div>
+
+            <div>
+                <label>Internal Memory</label>
+                <input type="number" name="int_memory" min="0" step="any" required>
+            </div>
+
+            <div>
+                <label>Mobile Depth</label>
+                <input type="number" name="m_dep" min="0" step="any" required>
+            </div>
+
+            <div>
+                <label>Mobile Weight</label>
+                <input type="number" name="mobile_wt" min="0" step="any" required>
+            </div>
+
+            <div>
+                <label>Number of Cores</label>
+                <input type="number" name="n_cores" min="1" step="any" required>
+            </div>
+
+            <div>
+                <label>Primary Camera (PC)</label>
+                <input type="number" name="pc" min="0" step="any" required>
+            </div>
+
+            <div>
+                <label>Pixel Height</label>
+                <input type="number" name="px_height" min="0" step="any" required>
+            </div>
+
+            <div>
+                <label>Pixel Width</label>
+                <input type="number" name="px_width" min="0" step="any" required>
+            </div>
+
+            <div>
+                <label>RAM</label>
+                <input type="number" name="ram" min="0" step="any" required>
+            </div>
+
+            <div>
+                <label>Screen Height</label>
+                <input type="number" name="sc_h" min="0" step="any" required>
+            </div>
+
+            <div>
+                <label>Screen Width</label>
+                <input type="number" name="sc_w" min="0" step="any" required>
+            </div>
+
+            <div>
+                <label>Talk Time</label>
+                <input type="number" name="talk_time" min="0" step="any" required>
+            </div>
+
+            <div>
+                <label>3G Support</label>
+                <select name="three_g" required>
+                    <option value="0">No</option>
+                    <option value="1">Yes</option>
+                </select>
+            </div>
+
+            <div>
+                <label>Touch Screen</label>
+                <select name="touch_screen" required>
+                    <option value="0">No</option>
+                    <option value="1">Yes</option>
+                </select>
+            </div>
+
+            <div>
+                <label>WiFi</label>
+                <select name="wifi" required>
+                    <option value="0">No</option>
+                    <option value="1">Yes</option>
+                </select>
+            </div>
+
+        </div>
+
+        <button type="submit">Predict Mobile Price Range</button>
+    </form>
+
+    {% if prediction %}
+    <div class="result">
+        <h2>{{ prediction }}</h2>
+        <p>Model confidence: {{ confidence }}</p>
+    </div>
+    {% endif %}
+
+    {% if error %}
+    <div class="error">
+        {{ error }}
+    </div>
+    {% endif %}
+
+</div>
+</body>
+</html>

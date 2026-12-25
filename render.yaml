@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: mobile-price-range-classification
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
